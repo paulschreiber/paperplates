@@ -19,7 +19,7 @@ jobs:
       - name: Check out this repo
         uses: actions/checkout@v7
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.338.0
+        uses: ruby/setup-ruby@v1.343.0
         with:
           bundler-cache: true
       - name: Fetch latest 311 data
