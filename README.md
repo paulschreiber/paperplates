@@ -13,7 +13,7 @@ Simon Willison: <https://simonwillison.net/2020/Oct/9/git-scraping/>
 
 Dependencies
 
-* Ruby 3.1 is required
+* Ruby 4.0 is required
 
 
 ```
