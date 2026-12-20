@@ -8,20 +8,16 @@ require 'httparty'
 require 'json'
 require 'optparse'
 
-BASE_URL = 'https://maps.nyc.gov/geoclient/v1/search.json?app_key=E2857975AA57366BC&app_id=nyc-gov-nypd&input=%s'
-DATA_URL = 'https://data.cityofnewyork.us/api/views/n2qu-9sgw/rows.json?accessType=DOWNLOAD'
+DATA_URL = 'https://data.cityofnewyork.us/api/v3/views/n2qu-9sgw/export.csv'
 
-SOURCE_DATA_FILE = 'data/311data.json'
-PRECINCT_CACHE_FILE = 'data/precinct.json'
+SOURCE_DATA_FILE = 'data/311data.csv'
 RESOLUTION_SUMMARY_FILE = 'data/paperplates.csv'
 COUNTS_FILE = 'data/paperplates-counts.json'
 
-RESOLUTION_INDEX = 10
-STATUS_INDEX = 11
-ADDRESS_INDEX = 12
-CITY_INDEX = 13
-ZIP_INDEX = 14
-UNIQUE_KEY_INDEX = 20
+RESOLUTION_COLUMN = 'Resolution Description'
+UNIQUE_KEY_COLUMN = 'Unique Key'
+PRECINCT_COLUMN = 'Police Precinct'
+REQUIRED_COLUMNS = [RESOLUTION_COLUMN, UNIQUE_KEY_COLUMN, PRECINCT_COLUMN].freeze
 
 # rubocop:disable Layout/LineLength
 RESOLUTION_MAP = {
@@ -77,71 +73,57 @@ RESOLUTION_SUMMARY_MAP = {
 }.freeze
 # rubocop:enable Layout/LineLength
 
+def parse_source_data(body)
+  rows = CSV.parse(body, headers: true)
+  missing = REQUIRED_COLUMNS - rows.headers
+  raise "311 data is missing expected columns: #{missing.join(', ')}" unless missing.empty?
+
+  rows
+end
+
 def fetch_source_data
   puts 'fetching from 311'
-  data = HTTParty.get(DATA_URL)
-  File.write(SOURCE_DATA_FILE, data)
+  # Raise on any 4xx/5xx (e.g. 410 Gone) so an error body is never mistaken for data
+  body = HTTParty.get(DATA_URL, raise_on: [400..599]).body
+  rows = parse_source_data(body)
+  # Only overwrite the cache once the download has been validated
+  File.write(SOURCE_DATA_FILE, body)
   puts "Cached source 311 data to #{SOURCE_DATA_FILE}"
-  data
+  rows
 end
 
 def load_cached_source_data
-  JSON.parse(File.read(SOURCE_DATA_FILE))
+  parse_source_data(File.read(SOURCE_DATA_FILE))
 end
 
-def load_precinct_cache
-  if File.exist?(PRECINCT_CACHE_FILE)
-    JSON.parse(File.read(PRECINCT_CACHE_FILE))
-  else
-    {}
-  end
-end
+# "Precinct 90" => 90; nil when 311 has no precinct for the complaint.
+# Any other value means the format changed, which must not silently turn into "Unknown".
+def precinct_number(value)
+  value = value.to_s.strip
+  return nil if value.empty? || value == 'Unspecified'
 
-def save_precinct_cache(data)
-  File.write(PRECINCT_CACHE_FILE, JSON.generate(data))
-end
+  match = value.match(/\APrecinct (\d+)\z/)
+  raise "Unrecognized police precinct: #{value.inspect}" unless match
 
-def get_precinct_data(address, zip, cache)
-  # A nil or blank zip would be cached under "" producing duplicate JSON keys
-  return -1 if zip.to_s.strip.empty?
-
-  if cache.key?(zip) && cache[zip].key?(address)
-    sector = cache[zip][address]
-    # puts "cache: #{address} #{zip} --> #{sector}"
-    return sector
-  end
-
-  location = ERB::Util.url_encode("#{address} #{zip}")
-  url = BASE_URL % location
-  result = HTTParty.get(url)
-  cache[zip] = {} unless cache.key?(zip)
-  begin
-    sector = result['results'][0]['response']['policeSector']
-    # puts "fetched: #{address} #{zip} --> #{sector}"
-  rescue NoMethodError
-    # puts "Failed to find sector for #{address} #{zip}"
-    sector = -1
-  end
-  cache[zip][address] = sector
-  sector
+  match[1].to_i
 end
 
 def write_counts(data)
   File.write(COUNTS_FILE, JSON.generate(data))
 end
 
-def process_data(data) # rubocop:disable Metrics/PerceivedComplexity
-  cache = load_precinct_cache
+def process_data(rows) # rubocop:disable Metrics/PerceivedComplexity
   @resolution_counts = {}
 
   CSV.open(RESOLUTION_SUMMARY_FILE, 'w') do |csv|
-    data['data'].each do |item|
-      sector = get_precinct_data(item[ADDRESS_INDEX], item[ZIP_INDEX], cache)
-      precinct = [-1, nil].include?(sector) ? 'Unknown' : sector.to_i
+    rows.each do |item|
+      sector = precinct_number(item[PRECINCT_COLUMN])
+      precinct = sector || 'Unknown'
 
-      resolution = RESOLUTION_MAP.key?(item[RESOLUTION_INDEX]) ? RESOLUTION_MAP[item[RESOLUTION_INDEX]] : item[RESOLUTION_INDEX] # rubocop:disable Layout/LineLength
-      resolution_summary = RESOLUTION_SUMMARY_MAP.key?(item[RESOLUTION_INDEX]) ? RESOLUTION_SUMMARY_MAP[item[RESOLUTION_INDEX]] : item[RESOLUTION_INDEX] # rubocop:disable Layout/LineLength
-      csv << [sector.to_i, resolution_summary, resolution, item[UNIQUE_KEY_INDEX]] if sector != -1
+      raw_resolution = item[RESOLUTION_COLUMN]
+      resolution = RESOLUTION_MAP.fetch(raw_resolution, raw_resolution)
+      resolution_summary = RESOLUTION_SUMMARY_MAP.fetch(raw_resolution, raw_resolution)
+      csv << [sector, resolution_summary, resolution, item[UNIQUE_KEY_COLUMN]] if sector
       next if resolution.nil?
 
       @resolution_counts['all'] = { 'data' => {} } unless @resolution_counts.key?('all')
@@ -164,8 +146,6 @@ def process_data(data) # rubocop:disable Metrics/PerceivedComplexity
   end.size.positive?
 
   write_counts(@resolution_counts)
-
-  save_precinct_cache(cache)
 
   template = ERB.new(File.read('template.html.erb'), trim_mode: '-')
   @last_updated = Time.now.strftime('%A, %B %e, %Y at %l:%M %p %Z')
@@ -194,7 +174,7 @@ if __FILE__ == $PROGRAM_NAME
 
   fetch = !options[:fetch].nil?
 
-  data = fetch ? fetch_source_data : load_cached_source_data
-  process_data(data)
+  rows = fetch ? fetch_source_data : load_cached_source_data
+  process_data(rows)
 
 end
