@@ -55,3 +55,6 @@ build-iPhoneSimulator/
 
 # Used by RuboCop. Remote config files pulled in from inherit_from directive.
 # .rubocop-https?--*
+
+# Source data cache: a copy of the Socrata export, refetched by get-data --fetch
+/data/311data.csv
