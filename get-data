@@ -116,7 +116,8 @@ def process_data(rows) # rubocop:disable Metrics/PerceivedComplexity
   @resolution_counts = {}
 
   CSV.open(RESOLUTION_SUMMARY_FILE, 'w') do |csv|
-    rows.each do |item|
+    # The export's row order changes between fetches; sorting keeps the output diffs small
+    rows.sort_by { |row| row[UNIQUE_KEY_COLUMN] }.each do |item|
       sector = precinct_number(item[PRECINCT_COLUMN])
       precinct = sector || 'Unknown'
 
