@@ -93,6 +93,8 @@ def fetch_source_data
 end
 
 def load_cached_source_data
+  raise "No cached data at #{SOURCE_DATA_FILE}; run get-data --fetch first" unless File.exist?(SOURCE_DATA_FILE)
+
   parse_source_data(File.read(SOURCE_DATA_FILE))
 end
 
@@ -117,7 +119,7 @@ def process_data(rows) # rubocop:disable Metrics/PerceivedComplexity
 
   CSV.open(RESOLUTION_SUMMARY_FILE, 'w') do |csv|
     # The export's row order changes between fetches; sorting keeps the output diffs small
-    rows.sort_by { |row| row[UNIQUE_KEY_COLUMN] }.each do |item|
+    rows.sort_by { |row| row[UNIQUE_KEY_COLUMN].to_s }.each do |item|
       sector = precinct_number(item[PRECINCT_COLUMN])
       precinct = sector || 'Unknown'
 
