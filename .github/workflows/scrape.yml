@@ -24,8 +24,6 @@ jobs:
           bundler-cache: true
       - name: Fetch latest 311 data
         run: bundle exec ruby get-data --fetch
-        env:
-          DEBUG_LOG: ${{ secrets.DEBUG_LOG }}
       - name: Commit and push if 311 data changed
         run: |-
           if ! git diff --quiet; then
