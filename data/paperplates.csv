@@ -43521,7 +43521,7 @@
 34,No action,Provided information,71604442
 61,No action,Gone,71606195
 75,No action,Jurisdiction,71607418
-62,,,71608494
+62,No action,Gone,71608494
 71,No action,Found no violation,71608553
 106,No action,Jurisdiction,71608812
 106,No action,Jurisdiction,71608813
@@ -43533,3 +43533,8 @@
 106,No action,Jurisdiction,71611040
 106,No action,Jurisdiction,71611041
 106,No action,Jurisdiction,71611042
+18,"The New York City Police Department responded to the complaint and their investigation determined that no criminal violation existed. The condition was corrected without the need to issue a summons or effect an arrest. If the problem persists, please contact 311 to create another complaint. If possible, provide contact information so responding officers may reach out to you for more details. If necessary, your complaint may be referred to your local precinct's special operations units (Quality of Life, etc.). Thank you for your attention to this matter. We count on New Yorkers like yourself to maintain a safe City, so please let us know if you see other conditions that require our attention.",Found no violation,71612278
+121,Something,Summons,71615488
+14,No action,Gone,71616641
+83,No action,Gone,71618497
+122,"The New York City Police Department responded to the complaint and their investigation determined that no criminal violation existed. The condition was corrected without the need to issue a summons or effect an arrest. If the problem persists, please contact 311 to create another complaint. If possible, provide contact information so responding officers may reach out to you for more details. If necessary, your complaint may be referred to your local precinct's special operations units (Quality of Life, etc.). Thank you for your attention to this matter. We count on New Yorkers like yourself to maintain a safe City, so please let us know if you see other conditions that require our attention.",Found no violation,71618817
